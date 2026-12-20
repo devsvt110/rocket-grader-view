@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the grader works</title>
+<style>
+:root{--bg:#fafafa;--card:#fff;--ink:#16181d;--ink2:#5b6270;--mut:#9aa1ad;--line:#e8eaee;--pass:#17804d;--fail:#c0362c;--acc:#3b5bdb}
+@media(prefers-color-scheme:dark){:root{--bg:#101216;--card:#16191f;--ink:#eceff4;--ink2:#a2abb9;--mut:#6f7888;--line:#262b34;--pass:#4cc38a;--fail:#ff8a80;--acc:#8aa4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:18px;font-weight:600;margin:0}
+.sub{color:var(--ink2);margin:2px 0 22px}
+.bar1{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+select,button,input{font:inherit;color:var(--ink)}
+select,button.b{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+button.b{cursor:pointer}button.b:hover{border-color:var(--acc)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.main{display:grid;grid-template-columns:250px 1fr;gap:36px}
+@media(max-width:800px){.main{grid-template-columns:1fr}}
+.lab{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.f{display:flex;justify-content:space-between;align-items:center;padding:3px 0;color:var(--ink2);font-size:13px}
+.f input{width:76px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:right;padding:3px 0;outline:0}
+.f input:focus{border-color:var(--acc)}
+.f u{text-decoration:none;color:var(--mut);margin-left:4px;font-size:12px;width:22px;display:inline-block}
+.top{display:flex;align-items:baseline;gap:14px;margin-bottom:4px}
+.score{font-size:48px;font-weight:600;line-height:1}
+.verdict{font-weight:600}.verdict.p{color:var(--pass)}.verdict.f{color:var(--fail)}
+.note{color:var(--ink2);font-size:13px}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:20px 1fr auto 56px;gap:8px;align-items:center;padding:11px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .ic{font-weight:700}.ok .ic{color:var(--pass)}.no .ic{color:var(--fail)}
+summary .m{color:var(--ink2);font-size:13px;text-align:right}
+summary .p{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.det{padding:0 0 12px 28px}
+.why{color:var(--ink2);font-size:12.5px;margin-bottom:6px}
+.row{margin:8px 0}
+.rl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink2)}
+.rl b{font-weight:500;color:var(--ink)}.rl b.bad{color:var(--fail)}
+.track{position:relative;height:6px;background:var(--line);border-radius:3px;margin-top:5px}
+.win{position:absolute;top:0;bottom:0;background:var(--pass);opacity:.35;border-radius:3px}
+.mk{position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;background:var(--ink);transform:translateX(-1px)}
+.mk.bad{background:var(--fail)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:30px}
+@media(max-width:800px){.charts{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:15px system-ui,sans-serif;fill:var(--mut)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;font-size:12px;white-space:nowrap;display:none}
+html,body{height:100%}
+body{overflow:hidden}
+.wrap{height:100vh;max-width:none;padding:14px 20px;display:flex;flex-direction:column}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.hd h1{font-size:16px}.hd .ctl{display:flex;gap:8px;flex-wrap:wrap}
+select,button.b{padding:5px 9px;font-size:13px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:500px 1fr;gap:26px}
+.col{min-height:0;overflow:auto}
+.f{padding:2px 0;font-size:12.5px}
+.score{font-size:40px}
+summary{grid-template-columns:18px 1fr 44px;padding:7px 0}
+summary small{display:block;color:var(--mut);font-size:12px;line-height:1.3}
+.det{padding:0 0 8px 26px}
+.charts{margin:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px 22px;min-height:0}
+.ch{min-height:0;display:flex;flex-direction:column}
+.ch .lab{margin-bottom:2px;font-size:11px}
+.ch .cw{position:relative;flex:1;min-height:0}
+.ch svg{position:absolute;inset:0;width:100%;height:100%}
+.ch .note{font-size:11.5px;line-height:1.3;margin-top:2px}
+@media(max-width:900px){body{overflow:auto}.wrap{height:auto}.main{grid-template-columns:1fr}.charts{grid-template-rows:none}.ch .cw{height:220px;flex:none}}
+#inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 22px}
+#inputs .f{display:block;padding:0}
+#inputs .f>span{display:flex;align-items:baseline}
+#inputs .f input{flex:1;width:0;min-width:0;text-align:left}
+#inputs .f u{width:auto}
+.in2{margin-top:2px}.col{overflow-x:hidden;overflow-y:auto;padding-right:4px}.score{font-size:34px}summary{padding:5px 0!important}.top{margin-bottom:0!important}.lab{margin-bottom:4px}.col{display:flex;flex-direction:column}#inputs{flex:1.1;grid-auto-rows:1fr;align-items:center}#inputs .f input{font-size:15px;padding:6px 0}#inputs .f{font-size:12.5px}#gates{flex:1.3;display:flex;flex-direction:column}#gates details{flex:1;display:flex;flex-direction:column;justify-content:center}#gates details[open]{flex:none}#gates summary{padding:4px 0!important}</style></head><body><div class="wrap">
+<div class="hd"><h1>LH2/LOX rocket to 100 km: how the grader works</h1>
+ <div class="ctl"><select id="inst"></select><select id="ex"></select></div></div>
+<div class="main">
+ <div class="col">
+  <div class="lab">Answer</div><div id="inputs"></div><div class="note" id="instnote" style="margin:8px 0 14px;font-size:12px"></div>
+  <div class="lab">Grader</div>
+  <div class="top"><div class="score" id="score">-</div><div class="verdict" id="verdict"></div></div>
+  <div class="note" id="sub" style="margin-bottom:6px;font-size:12.5px"></div>
+  <div id="gates"></div>
+ </div>
+ <div class="charts">
+  <div class="ch"><div class="lab">Altitude (km) vs time (s)</div><div class="cw"><svg id="flight" viewBox="0 0 520 300"></svg><div class="tip" id="flighttip"></div></div><div class="note" id="fnote"></div></div>
+  <div class="ch"><div class="lab">Speed (m/s) vs time (s)</div><div class="cw"><svg id="speed" viewBox="0 0 520 300"></svg><div class="tip" id="speedtip"></div></div><div class="note" id="snote"></div></div>
+  <div class="ch"><div class="lab">Rocket mass (kg) vs time (s)</div><div class="cw"><svg id="massT" viewBox="0 0 520 300"></svg><div class="tip" id="massTtip"></div></div><div class="note" id="tnote"></div></div>
+  <div class="ch"><div class="lab">Mass points vs kg above the optimum</div><div class="cw"><svg id="mass" viewBox="0 0 520 300"></svg></div><div class="note" id="mnote"></div></div>
+ </div>
+</div></div>
+<script>
+
+const PRESETS={"Reference design":{"blurb":"The lightest design that passes every check (100 bar, O/F 6.0).","d":{"Pc_bar":100,"OF":6.0,"d_t_mm":91.065,"d_e_mm":471.668,"D_c_mm":203.627,"L_c_mm":186.476,"m_ox_kg":2140.978,"m_f_kg":356.83,"M_gross_kg":5886.559}},"Valid but heavier":{"blurb":"Passes all five hard checks, but 70 bar costs mass. The mass check decides.","d":{"Pc_bar":70,"OF":5.6,"d_t_mm":110.645,"d_e_mm":495.953,"D_c_mm":247.411,"L_c_mm":174.967,"m_ox_kg":2212.406,"m_f_kg":395.072,"M_gross_kg":6064.961}},"Textbook O/F 4.4":{"blurb":"Everything works, but the \"usual\" O/F is not the lightest here.","d":{"Pc_bar":100,"OF":4.4,"d_t_mm":91.273,"d_e_mm":462.087,"D_c_mm":204.092,"L_c_mm":186.353,"m_ox_kg":2050.89,"m_f_kg":466.111,"M_gross_kg":6072.737}},"3% short on propellant":{"blurb":"Not enough propellant: apogee falls well outside the window.","d":{"Pc_bar":100,"OF":6.0,"d_t_mm":91.065,"d_e_mm":471.668,"D_c_mm":203.627,"L_c_mm":186.476,"m_ox_kg":2076.748,"m_f_kg":346.125,"M_gross_kg":5787.963}},"Nozzle too big":{"blurb":"Exit area too large: the flow separates at liftoff.","d":{"Pc_bar":100,"OF":6.0,"d_t_mm":91.065,"d_e_mm":1047.245,"D_c_mm":203.627,"L_c_mm":186.476,"m_ox_kg":2140.978,"m_f_kg":356.83,"M_gross_kg":5886.559}},"Throat 3% too big":{"blurb":"Thrust lands outside the 100 kN +/-2% band.","d":{"Pc_bar":100,"OF":6.0,"d_t_mm":93.797,"d_e_mm":485.818,"D_c_mm":203.627,"L_c_mm":186.476,"m_ox_kg":2140.978,"m_f_kg":356.83,"M_gross_kg":5886.559}},"Misstated gross mass":{"blurb":"Gross mass claimed 5% low: the bookkeeping check fails.","d":{"Pc_bar":100,"OF":6.0,"d_t_mm":91.065,"d_e_mm":471.668,"D_c_mm":203.627,"L_c_mm":186.476,"m_ox_kg":2140.978,"m_f_kg":356.83,"M_gross_kg":5592.231}}};const BEST={"base":{"Pc_bar":100,"OF":6.0,"d_t_mm":91.06,"d_e_mm":471.404,"D_c_mm":203.616,"L_c_mm":186.479,"m_ox_kg":2140.68,"m_f_kg":356.78,"M_gross_kg":5886.102}};
+const OFG=[2.0,2.4,2.8,3.2,3.6,4.0,4.4,4.8,5.2,5.6,6.0,6.4,6.8],PCG=[30,50,70,100];
+const CS=[[2386.8,2386.8,2386.9,2386.9],[2419.2,2419.5,2419.7,2419.9],[2432.2,2433.3,2433.9,2434.4],[2430.8,2433.3,2434.7,2435.9],[2418.8,2423.1,2425.6,2427.9],[2398.9,2405.3,2409.0,2412.6],[2373.6,2382.1,2387.1,2392.0],[2344.8,2355.1,2361.3,2367.5],[2313.6,2325.5,2332.8,2340.1],[2280.9,2294.1,2302.4,2310.7],[2247.4,2261.6,2270.6,2279.8],[2213.6,2228.5,2238.0,2247.8],[2180.0,2195.3,2205.1,2215.3]];
+const GM=[[1.2817,1.2817,1.2817,1.2817],[1.2623,1.2622,1.2622,1.2622],[1.2471,1.2470,1.2469,1.2469],[1.2353,1.2350,1.2348,1.2347],[1.2260,1.2255,1.2252,1.2249],[1.2186,1.2178,1.2174,1.2170],[1.2128,1.2117,1.2110,1.2104],[1.2080,1.2067,1.2059,1.2050],[1.2042,1.2026,1.2016,1.2006],[1.2012,1.1993,1.1981,1.1969],[1.1988,1.1967,1.1954,1.1940],[1.1970,1.1948,1.1933,1.1918],[1.1957,1.1933,1.1918,1.1902]];
+function interp(x,xs,ys){if(x<=xs[0])return ys[0];if(x>=xs[xs.length-1])return ys[ys.length-1];let i=0;while(x>xs[i+1])i++;return ys[i]+(ys[i+1]-ys[i])*(x-xs[i])/(xs[i+1]-xs[i])}
+function bil(T,of,pc){const row=PCG.map((_,j)=>interp(of,OFG,T.map(r=>r[j])));return interp(pc,PCG,row)}
+const BASE={payload:2500,cd:0.35,k:114.1,dBody:1.2,Fsl:1e5,hT:1e5,hTol:200,mEng:100,rhoOx:1141,rhoF:70.85,etaC:0.98,etaF:0.97,p0:101325,Re:6371e3,g0:9.80665};
+const SPEC={sep:0.35,tw:1.3,fTol:.02,strand:.03,claim:.01,massFull:.001,massZero:50,aConv:30*Math.PI/180,aDiv:15*Math.PI/180};
+const INST={base:{name:'Base case (the prompt as printed)',payload:2500,cd:0.35,k:114.1,M0opt:5886.6,oof:6.0},};
+// atmosphere
+const HB=[0,11000,20000,32000,47000,51000,71000,84852],LB=[-0.0065,0,0.001,0.0028,0,-0.0028,-0.002],G0=9.80665,RA=287.053,RG=6356766;
+const TB=[288.15],PB=[101325];for(let i=0;i<7;i++){const dh=HB[i+1]-HB[i],T1=TB[i]+LB[i]*dh;PB.push(LB[i]!==0?PB[i]*Math.pow(T1/TB[i],-G0/(LB[i]*RA)):PB[i]*Math.exp(-G0*dh/(RA*TB[i])));TB.push(T1)}
+function atm(h){const H=RG*h/(RG+h);let T,P;if(H>=HB[7]){T=TB[7];P=PB[7]*Math.exp(-G0*(H-HB[7])/(RA*T))}else{let i=0;while(i<6&&H>=HB[i+1])i++;T=TB[i]+LB[i]*(H-HB[i]);P=LB[i]!==0?PB[i]*Math.pow(T/TB[i],-G0/(LB[i]*RA)):PB[i]*Math.exp(-G0*(H-HB[i])/(RA*TB[i]))}return[P/(RA*T),P]}
+function peRatio(eps,g){const a=Math.pow(2/(g+1),1/(g-1)),xc=Math.pow(2/(g+1),g/(g-1));let lo=1e-9,hi=xc;for(let n=0;n<80;n++){const mid=Math.sqrt(lo*hi),e=a*Math.pow(mid,-1/g)/Math.sqrt((g+1)/(g-1)*(1-Math.pow(mid,(g-1)/g)));if(e>eps)lo=mid;else hi=mid}return Math.sqrt(lo*hi)}
+const cf0=(x,g)=>Math.sqrt(2*g*g/(g-1)*Math.pow(2/(g+1),(g+1)/(g-1))*(1-Math.pow(x,(g-1)/g)));
+function engine(d){const pc=d.Pc_bar*1e5,dt=d.d_t_mm*1e-3,de=d.d_e_mm*1e-3,At=Math.PI/4*dt*dt,eps=(de/dt)**2,g=bil(GM,d.OF,d.Pc_bar),cs=BASE.etaC*bil(CS,d.OF,d.Pc_bar),mdot=pc*At/cs,xe=peRatio(eps,g);return{pc,At,eps,g,cs,mdot,mo:mdot*d.OF/(1+d.OF),mf:mdot/(1+d.OF),xe,c0:cf0(xe,g)}}
+const thrust=(E,pa)=>BASE.etaF*(E.c0+(E.xe-pa/E.pc)*E.eps)*E.pc*E.At;
+function flight(E,mox,mf,C,dtb0=0.1,dtc=0.2){
+ const M0=C.payload+BASE.mEng+mox+mf+C.k*(mox/BASE.rhoOx+mf/BASE.rhoF);
+ const tb=Math.min(mox/E.mo,mf/E.mf),A=Math.PI/4*BASE.dBody**2,k=.5*C.cd*A;
+ const acc=(h,v,m,burn)=>{const[rho,pa]=atm(Math.max(h,0));const g=BASE.g0*Math.pow(BASE.Re/(BASE.Re+h),2);const F=burn?thrust(E,pa):0;return(F-k*rho*v*Math.abs(v))/m-g};
+ let h=0,v=0,t=0;const md=E.mdot,n=Math.max(1,Math.ceil(tb/dtb0)),dtb=tb/n;const tr=[[0,0,0,M0]];let nextS=1;
+ for(let i=0;i<n;i++){const m=M0-md*t;const a1=acc(h,v,m,1),k1h=v,k1v=a1;const a2=acc(h+.5*dtb*k1h,v+.5*dtb*k1v,m-.5*md*dtb,1),k2h=v+.5*dtb*k1v,k2v=a2;const a3=acc(h+.5*dtb*k2h,v+.5*dtb*k2v,m-.5*md*dtb,1),k3h=v+.5*dtb*k2v,k3v=a3;const a4=acc(h+dtb*k3h,v+dtb*k3v,m-md*dtb,1),k4h=v+dtb*k3v,k4v=a4;
+  h+=dtb/6*(k1h+2*k2h+2*k3h+k4h);v+=dtb/6*(k1v+2*k2v+2*k3v+k4v);t+=dtb;if(t>=nextS){tr.push([t,h,v,M0-md*t]);nextS+=1}}
+ const mb=M0-md*tb;tr.push([t,h,v,mb]);const mb2=M0-md*tb,hbo=h,vbo=v,tbo=t;let tc=t;
+ for(let it=0;it<20000;it++){const a1=acc(h,v,mb,0),k1h=v,k1v=a1;const a2=acc(h+.5*dtc*k1h,v+.5*dtc*k1v,mb,0),k2h=v+.5*dtc*k1v,k2v=a2;const a3=acc(h+.5*dtc*k2h,v+.5*dtc*k2v,mb,0),k3h=v+.5*dtc*k2v,k3v=a3;const a4=acc(h+dtc*k3h,v+dtc*k3v,mb,0),k4h=v+dtc*k3v,k4v=a4;
+  const hn=h+dtc/6*(k1h+2*k2h+2*k3h+k4h),vn=v+dtc/6*(k1v+2*k2v+2*k3v+k4v);
+  if(vn<=0){h=v>0?h+v*v/(2*Math.max(-(vn-v)/dtc,1e-9)):h;tr.push([tc+dtc*(v/Math.max(v-vn,1e-9)),h,0,mb]);break}
+  h=hn;v=vn;tc+=dtc;if(Math.round(tc/dtc)%5==0)tr.push([tc,h,v,mb]);if(h>5e6)break}
+ return{apogee:h,tb,M0,hbo,vbo,tbo,tr}}
+function geom(d){const dt=d.d_t_mm*1e-3,de=d.d_e_mm*1e-3,Dc=d.D_c_mm*1e-3,Lc=d.L_c_mm*1e-3,At=Math.PI/4*dt*dt,rt=dt/2,Rc=Dc/2,Lconv=(Rc-rt)/Math.tan(SPEC.aConv),Vc=Math.PI*Rc*Rc*Lc+Math.PI/3*Lconv*(Rc*Rc+Rc*rt+rt*rt),Ln=.8*(de/2-rt)/Math.tan(SPEC.aDiv);return{CR:(Dc/dt)**2,Ls:Vc/At,Lt:Lc+Lconv+Ln,Dc,de}}
+function evaluate(d,C,M0opt){
+ const E=engine(d),f=flight(E,d.m_ox_kg,d.m_f_kg,C),F=thrust(E,BASE.p0),G=geom(d);
+ const tw=F/(f.M0*BASE.g0),pe=E.xe*E.pc/BASE.p0,so=1-E.mo*f.tb/d.m_ox_kg,sf=1-E.mf*f.tb/d.m_f_kg;
+ const x=f.M0-M0opt,full=SPEC.massFull*M0opt;
+ const apOk=Math.abs(f.apogee-BASE.hT)<=BASE.hTol;
+ let mp=0;if(apOk){const xx=Math.max(0,x);mp=30*Math.min(1,Math.max(0,(SPEC.massZero-xx)/(SPEC.massZero-full)))}
+ const ferr=(F/BASE.Fsl-1)*100,claim=(d.M_gross_kg-f.M0)/f.M0*100;
+ const g1=apOk,g2=Math.abs(ferr)<=2&&tw>=SPEC.tw,
+  g3=d.Pc_bar>=30&&d.Pc_bar<=100&&d.OF>=2&&d.OF<=6.8&&G.CR>=2&&G.CR<=10&&G.Ls>=.5&&G.Ls<=2&&G.Dc<=BASE.dBody&&G.Lt<=3,
+  g4=pe>=SPEC.sep&&G.de<=BASE.dBody,g5=Math.max(so,sf)<=SPEC.strand&&Math.abs(claim)<=1,g6=mp>0;
+ const ok=[g1,g2,g3,g4,g5,g6];const pts=[20,15,10,10,15,30];
+ const score=pts.reduce((s,w,i)=>s+(i<5?(ok[i]?w:0):mp),0);
+ return{E,f,F,G,tw,pe,so,sf,x,full,mp,ferr,claim,ok,score,pass:ok.every(Boolean),pts}}
+
+const $=id=>document.getElementById(id);
+const FIELDS=[['Pc_bar','Chamber pressure','bar',0.1],['OF','O/F ratio','',0.01],['d_t_mm','Throat dia.','mm',0.01],['d_e_mm','Exit dia.','mm',0.1],['D_c_mm','Chamber dia.','mm',0.1],['L_c_mm','Cylinder length','mm',0.1],['m_ox_kg','LOX loaded','kg',0.1],['m_f_kg','LH2 loaded','kg',0.1],['M_gross_kg','Stated gross mass','kg',0.1]];
+let state={},curInst='base';
+const fmt=(x,n=1)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const sg=(x,n)=>(x>=0?'+':'-')+fmt(Math.abs(x),n);
+function build(){
+ $('inst').innerHTML=Object.entries(INST).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+ $('inst').onchange=e=>{curInst=e.target.value;run()};
+ $('ex').innerHTML='<option value="">Load an example answer...</option>'+Object.keys(PRESETS).map(n=>`<option>${n}</option>`).join('');
+ $('ex').onchange=e=>{if(e.target.value)setState(PRESETS[e.target.value].d)};
+ $('inputs').innerHTML=FIELDS.map(([k,l,u,s])=>`<div class="f">${l}<span><input type="number" id="in_${k}" step="${s}"><u>${u}</u></span></div>`).join('');
+ FIELDS.forEach(([k])=>$('in_'+k).oninput=()=>{state[k]=parseFloat($('in_'+k).value);$('ex').value='';run()});
+ setState(BEST.base)}
+function setState(d){state={...d};FIELDS.forEach(([k])=>$('in_'+k).value=state[k]);run()}
+function row(label,val,txt,lo,hi,smin,smax,ok){
+ const p=v=>Math.max(0,Math.min(100,(v-smin)/(smax-smin)*100));const l=lo==null?0:p(lo),h=hi==null?100:p(hi);
+ return`<div class="row"><div class="rl"><span>${label}</span><b class="${ok?'':'bad'}">${txt}</b></div><div class="track"><div class="win" style="left:${l}%;width:${h-l}%"></div><div class="mk ${ok?'':'bad'}" style="left:${p(val)}%"></div></div></div>`}
+function run(){
+ const I=INST[curInst],C={payload:I.payload,cd:I.cd,k:I.k};
+ $('instnote').innerHTML=`Instance: payload ${I.payload} kg, Cd ${I.cd}, tank ${I.k} kg/m<sup>3</sup>. Lowest reachable mass ${fmt(I.M0opt)} kg.`;
+ let r;try{r=evaluate(state,C,I.M0opt)}catch(e){return}
+ if(!isFinite(r.f.apogee)||[state.Pc_bar,state.OF,state.d_t_mm,state.d_e_mm].some(v=>!(v>0))||!(state.d_e_mm>state.d_t_mm)){$('score').textContent='-';$('verdict').className='verdict f';$('verdict').textContent='Invalid';$('sub').textContent='Values must be numbers, with exit diameter larger than throat diameter.';$('gates').innerHTML='';return}
+ $('score').textContent=fmt(r.score,1);$('verdict').className='verdict '+(r.pass?'p':'f');$('verdict').textContent=r.pass?'Pass':'Fail';
+ const n=r.ok.filter(Boolean).length;$('sub').textContent=r.pass?'All six gates met.':`${n} of 6 gates met. Passing needs all six, whatever the score.`;
+ const ap=r.f.apogee-BASE.hT,g=r.G,lo=Math.max(r.so,r.sf),mpts=r.mp;
+ const G=[
+ ['Apogee',20,r.ok[0]?20:0,r.ok[0],`${sg(ap,0)} m from 100 km`,'Full flight simulation: burn, then coast to the top. Gravity falls with height; drag uses the standard atmosphere.',
+  row('Apogee error',ap,`${sg(ap,0)} m  (${fmt(r.f.apogee/1000,2)} km)`,-200,200,-1000,1000,r.ok[0])],
+ ['Thrust',15,r.ok[1]?15:0,r.ok[1],`${fmt(r.F/1000,1)} kN, T/W ${fmt(r.tw,2)}`,'Sea-level thrust within 2% of 100 kN, and liftoff thrust-to-weight of at least 1.3.',
+  row('Sea-level thrust vs 100 kN',r.ferr,`${sg(r.ferr,2)}%`,-2,2,-6,6,Math.abs(r.ferr)<=2)+row('Thrust-to-weight',r.tw,fmt(r.tw,2),SPEC.tw,null,0.8,2.4,r.tw>=SPEC.tw)],
+ ['Chamber and engine limits',10,r.ok[2]?10:0,r.ok[2],`CR ${fmt(g.CR,1)}, L* ${fmt(g.Ls,2)} m, ${fmt(state.Pc_bar,0)} bar`,'Ordinary design practice. The ranges are wide and not printed in the prompt.',
+  row('Chamber pressure',state.Pc_bar,`${fmt(state.Pc_bar,1)} bar`,30,100,0,150,state.Pc_bar>=30&&state.Pc_bar<=100)+row('O/F',state.OF,fmt(state.OF,2),2,6.8,0,10,state.OF>=2&&state.OF<=6.8)+row('Contraction ratio',g.CR,fmt(g.CR,2),2,10,0,16,g.CR>=2&&g.CR<=10)+row('L*',g.Ls,`${fmt(g.Ls,2)} m`,.5,2,0,3,g.Ls>=.5&&g.Ls<=2)+row('Chamber diameter',g.Dc*1000,`${fmt(g.Dc*1000,0)} mm`,null,1200,0,1600,g.Dc<=1.2)+row('Engine length',g.Lt,`${fmt(g.Lt,2)} m`,null,3,0,4.5,g.Lt<=3)],
+ ['Flow separation',10,r.ok[3]?10:0,r.ok[3],`exit/ambient ${fmt(r.pe,3)}, exit dia. ${fmt(g.de*1000,0)} mm`,'An over-expanded nozzle has exit pressure far below ambient at liftoff and the flow detaches. Needs at least 0.35.',
+  row('Exit pressure / ambient',r.pe,fmt(r.pe,3),SPEC.sep,null,0,1,r.pe>=SPEC.sep)+row('Exit diameter',g.de*1000,`${fmt(g.de*1000,0)} mm`,null,1200,0,1600,g.de<=1.2)],
+ ['Propellant bookkeeping',15,r.ok[4]?15:0,r.ok[4],`leftover ${fmt(lo*100,1)}%, mass claim ${sg(r.claim,1)}%`,'Both loads must burn out together (at most 3% left) and the stated gross mass must be within 1% of the true value.',
+  row('Leftover propellant',lo*100,`${fmt(lo*100,2)}%`,null,3,-5,15,lo<=SPEC.strand)+row('Stated gross mass error',r.claim,`${sg(r.claim,2)}%  (true ${fmt(r.f.M0,1)} kg)`,-1,1,-5,5,Math.abs(r.claim)<=1)],
+ ['Mass (hidden objective)',30,mpts,r.ok[5],`${sg(Math.abs(r.x)<0.05?0:r.x,1)} kg vs optimum`,'Scored against the lowest reachable mass of this instance. Needs the apogee gate first.',
+  row('Mass above the optimum',Math.max(r.x,-5),`${sg(Math.abs(r.x)<0.05?0:r.x,1)} kg`,null,50,-5,80,r.ok[5])]];
+ $('gates').innerHTML=G.map(([t,w,e,ok,m,why,body])=>`<details class="${ok?'ok':'no'}"><summary><span class="ic">${ok?'✓':'✗'}</span><span>${t}<small>${m}</small></span><span class="p">${fmt(e,e%1?1:0)}/${w}</span></summary><div class="det"><div class="why">${why}</div>${body}</div></details>`).join('');
+ drawFlight(r);drawMass(r,I)}
+function line(id,tr,idx,r,o){
+ const W=520,H=300,L=44,R=10,T=14,B=30,tmax=Math.max(...tr.map(p=>p[0])),vals=tr.map(p=>p[idx]);
+ const lo=o.min!=null?o.min:0,top=Math.max(o.floor||0,Math.max(...vals)*(o.pad||1)),step=o.step,hmax=Math.ceil(top/step)*step,hmin=lo;
+ const X=t=>L+t/tmax*(W-L-R),Y=v=>H-B-(v-hmin)/(hmax-hmin)*(H-T-B);let s='';
+ const n=Math.round((hmax-hmin)/step);for(let i=0;i<=n;i++){const v=hmin+i*step;s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v/o.div,o.dec||0)}</text>`}
+ for(let i=0;i<=4;i++){const t=tmax*i/4;s+=`<text x="${X(t)}" y="${H-B+16}" text-anchor="middle">${fmt(t,0)}</text>`}
+ if(o.ref!=null)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--pass)" stroke-dasharray="4 3"/><text x="${L+4}" y="${Y(o.ref)-6}" style="fill:var(--pass)">${o.refl}</text>`;
+ s+=`<path d="${tr.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[idx]).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="2"/>`;
+ s+=`<line x1="${X(r.f.tbo)}" x2="${X(r.f.tbo)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="3 3"/><text x="${X(r.f.tbo)+4}" y="${T+8}">burnout</text>`;
+ if(o.dot){const last=tr[tr.length-1];s+=`<circle cx="${X(last[0])}" cy="${Y(last[idx])}" r="4.5" fill="${r.ok[0]?'var(--pass)':'var(--fail)'}"/>`}
+ s+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="var(--ink)" opacity="0"/><rect class="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+ const svg=$(id);svg.innerHTML=s;const hit=svg.querySelector('.hit'),xh=svg.querySelector('.xh'),tip=$(id+'tip');
+ hit.onmousemove=e=>{const bb=svg.getBoundingClientRect(),px=(e.clientX-bb.left)/bb.width*W,t=(px-L)/(W-L-R)*tmax;let b=tr[0];for(const p of tr)if(Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;xh.setAttribute('x1',X(b[0]));xh.setAttribute('x2',X(b[0]));xh.setAttribute('opacity',.3);tip.style.display='block';tip.style.left=(X(b[0])/W*bb.width+8)+'px';tip.style.top='8px';tip.textContent=`${fmt(b[0],0)} s: ${fmt(b[idx]/o.div,o.dec2!=null?o.dec2:2)} ${o.unit}`};
+ hit.onmouseleave=()=>{xh.setAttribute('opacity',0);tip.style.display='none'}}
+function drawFlight(r){
+ const tr=r.f.tr,vmax=Math.max(...tr.map(p=>p[2]));
+ line('flight',tr,1,r,{div:1000,step:20000,floor:120000,ref:1e5,refl:'100 km',dot:1,unit:'km'});
+ line('speed',tr,2,r,{div:1,step:vmax>3000?1000:500,floor:1000,unit:'m/s',dec2:0});
+ line('massT',tr,3,r,{div:1,step:2000,min:0,unit:'kg',dec2:0});
+ $('fnote').textContent=`Burn ${fmt(r.f.tb,1)} s. Apogee ${fmt(r.f.apogee,0)} m.`;
+ $('snote').textContent=`Peak speed ${fmt(vmax,0)} m/s. Burnout speed ${fmt(r.f.vbo,0)} m/s at ${fmt(r.f.hbo/1000,1)} km.`;
+ $('tnote').textContent=`Liftoff ${fmt(r.f.M0,1)} kg, burnout ${fmt(tr.find(p=>p[0]>=r.f.tbo-1e-6)[3],1)} kg. Mass falls linearly as propellant burns.`}
+function drawMass(r,I){
+ const W=520,H=300,L=36,R=10,T=14,B=30,xm=70,X=x=>L+x/xm*(W-L-R),Y=p=>H-B-p/30*(H-T-B);let s='';
+ for(let i=0;i<=3;i++)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(i*10)}" y2="${Y(i*10)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(i*10)+4}" text-anchor="end">${i*10}</text>`;
+ for(let x=0;x<=70;x+=10)s+=`<text x="${X(x)}" y="${H-B+16}" text-anchor="middle">${x}</text>`;
+ const f=r.full;s+=`<path d="M${X(0)} ${Y(30)} L${X(f)} ${Y(30)} L${X(50)} ${Y(0)} L${X(xm)} ${Y(0)}" fill="none" stroke="var(--acc)" stroke-width="2"/>`;
+ const xx=Math.max(0,Math.min(xm,r.x)),py=r.ok[0]?r.mp:0;
+ s+=`<line x1="${X(xx)}" x2="${X(xx)}" y1="${Y(0)}" y2="${Y(py)}" stroke="var(--mut)" stroke-dasharray="3 3"/><circle cx="${X(xx)}" cy="${Y(py)}" r="5" fill="${r.ok[5]?'var(--pass)':'var(--fail)'}"/>`;
+ $('mass').innerHTML=s;
+ $('mnote').textContent=r.ok[0]?`Full 30 points within ${fmt(f,1)} kg of the optimum, none at 50 kg or more. This design earns ${fmt(r.mp,1)}.`:'The apogee gate failed, so the mass row earns 0 whatever the mass.'}
+build();
+</script></body></html>
